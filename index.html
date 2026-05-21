@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bạn có rung động với mình không? 🌸</title>
+
+  <!-- Google Fonts: Tiêu đề dùng Playfair Display, body dùng DM Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <!-- Firebase CDN v9 Modular -->
+  <script type="module">
+    // ─────────────────────────────────────────────────────────────────────────────
+    // FIREBASE IMPORTS (v9 modular)
+    // ─────────────────────────────────────────────────────────────────────────────
+    import { initializeApp }           from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, serverTimestamp }
+                                        from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // FIREBASE CONFIG — Thay bằng config thật của bạn
+    // ─────────────────────────────────────────────────────────────────────────────
+    const firebaseConfig = {
+      apiKey:            "AIzaSyAp662RigHoY9oZEJ5RuRI-pr1i9C8F38c",
+      authDomain:        "trauastudiogroup.firebaseapp.com",
+      projectId:         "trauastudiogroup",
+      storageBucket:     "trauastudiogroup.appspot.com",
+      messagingSenderId: "1051492488888",
+      appId:             "1:1051492488888:web:1234567890abcdef",
+    };
+
+    // Khởi tạo Firebase app và Firestore
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // DOM ELEMENTS
+    // ─────────────────────────────────────────────────────────────────────────────
+    const answerInput    = document.getElementById("answerInput");
+    const submitBtn      = document.getElementById("submitBtn");
+    const errorMsg       = document.getElementById("errorMsg");
+    const resultBox      = document.getElementById("resultBox");
+    const nicknameSection= document.getElementById("nicknameSection");
+    const nicknameInput  = document.getElementById("nicknameInput");
+    const saveNicknameBtn= document.getElementById("saveNicknameBtn");
+    const nicknameFeedback=document.getElementById("nicknameFeedback");
+    const card           = document.getElementById("card");
+    const body           = document.body;
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // HÀM LƯU FIRESTORE (async/await)
+    // ─────────────────────────────────────────────────────────────────────────────
+    /**
+     * Lưu câu trả lời vào collection "crushResponses" trên Firestore.
+     * @param {number} answer - 0 hoặc 1
+     * @param {string|null} nickname - biệt danh (tuỳ chọn)
+     */
+    async function saveAnswer(answer, nickname = null) {
+      const data = {
+        answer,
+        createdAt: serverTimestamp(), // timestamp server-side
+      };
+      if (nickname) data.nickname = nickname;
+
+      // addDoc tự tạo collection nếu chưa tồn tại
+      await addDoc(collection(db, "crushResponses"), data);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // XỬ LÝ NÚT "GỬI CÂU TRẢ LỜI"
+    // ─────────────────────────────────────────────────────────────────────────────
+    submitBtn.addEventListener("click", async () => {
+      const raw   = answerInput.value.trim();
+      const value = Number(raw);
+
+      // Reset trạng thái cũ
+      errorMsg.textContent  = "";
+      errorMsg.style.display = "none";
+      resultBox.style.display = "none";
+      resultBox.className   = "result-box";
+
+      // ── Validation ─────────────────────────────────────────────────────────────
+      if (raw === "" || (value !== 0 && value !== 1)) {
+        errorMsg.textContent  = "Chỉ được nhập 0 hoặc 1 thôi 😭";
+        errorMsg.style.display = "block";
+        // Rung input khi lỗi
+        answerInput.classList.add("shake");
+        answerInput.addEventListener("animationend", () => answerInput.classList.remove("shake"), { once: true });
+        return;
+      }
+
+      // ── Loading state ───────────────────────────────────────────────────────────
+      submitBtn.disabled   = true;
+      submitBtn.textContent = "Đang gửi...";
+      submitBtn.classList.add("loading");
+
+      try {
+        await saveAnswer(value);
+
+        // ── Nhập 1 → rung động 🌷 ──────────────────────────────────────────────
+        if (value === 1) {
+          resultBox.className   = "result-box result-yes";
+          resultBox.textContent = "Từ giờ cuộc trò chuyện sẽ chuyển sang chế độ màu hồng 🌷";
+          resultBox.style.display = "block";
+
+          // Chuyển giao diện sang tone hồng pastel (mượt mà qua CSS transition)
+          body.classList.add("pink-mode");
+          card.classList.add("pink-mode");
+
+          // Hiện phần nhập biệt danh sau 800ms
+          setTimeout(() => {
+            nicknameSection.style.display = "block";
+            nicknameSection.classList.add("fade-in");
+          }, 800);
+
+        // ── Nhập 0 → troll 💀 ─────────────────────────────────────────────────
+        } else {
+          resultBox.className   = "result-box result-no";
+          resultBox.textContent = "Đã ghi nhận... trái tim này vừa bị crit damage 💀";
+          resultBox.style.display = "block";
+        }
+
+        // Ẩn ô input & nút gửi sau khi xử lý xong
+        answerInput.style.display = "none";
+        submitBtn.style.display   = "none";
+
+      } catch (err) {
+        // Lỗi Firebase
+        console.error("Firestore error:", err);
+        errorMsg.textContent  = "Lỗi kết nối Firebase 😢 Thử lại nhé!";
+        errorMsg.style.display = "block";
+        submitBtn.disabled   = false;
+        submitBtn.textContent = "Gửi câu trả lời";
+        submitBtn.classList.remove("loading");
+      }
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // XỬ LÝ LƯU BIỆT DANH
+    // ─────────────────────────────────────────────────────────────────────────────
+    saveNicknameBtn.addEventListener("click", async () => {
+      const nickname = nicknameInput.value.trim();
+      if (!nickname) {
+        nicknameFeedback.textContent  = "Nhập biệt danh đi chứ 🥺";
+        nicknameFeedback.style.display = "block";
+        return;
+      }
+
+      saveNicknameBtn.disabled   = true;
+      saveNicknameBtn.textContent = "Đang lưu...";
+
+      try {
+        // Lưu thêm doc mới chứa biệt danh để tách biệt
+        await addDoc(collection(db, "crushResponses"), {
+          nickname,
+          type:      "nickname",
+          createdAt: serverTimestamp(),
+        });
+
+        nicknameFeedback.textContent  = `Okay! Từ nay pé là pé iu của ah, và biệt danh pé chọn là "${nickname}" 🌸`;
+        nicknameFeedback.style.display = "block";
+        nicknameFeedback.classList.add("success");
+        nicknameInput.disabled        = true;
+        saveNicknameBtn.style.display  = "none";
+      } catch (err) {
+        console.error(err);
+        nicknameFeedback.textContent  = "Có chút lỗi nhỏ, thử lại nhé 🥲";
+        nicknameFeedback.style.display = "block";
+        saveNicknameBtn.disabled   = false;
+        saveNicknameBtn.textContent = "Gửi";
+      }
+    });
+
+  </script>
+
+  <!-- ─────────────────────────────────────────────────────────────────────────
+       CSS
+       ───────────────────────────────────────────────────────────────────────── -->
+  <style>
+    /* ── CSS Variables (default: white/blush mode) ─────────────────────── */
+    :root {
+      --bg-from:       #fff0f5;
+      --bg-mid:        #fce4ec;
+      --bg-to:         #fff8fb;
+      --card-bg:       rgba(255, 255, 255, 0.72);
+      --card-border:   rgba(255, 182, 193, 0.35);
+      --card-shadow:   0 20px 60px rgba(255, 105, 135, 0.12);
+      --text-primary:  #3a2336;
+      --text-secondary:#9e6b7f;
+      --accent:        #f06292;
+      --accent-hover:  #e91e8c;
+      --accent-light:  #fce4ec;
+      --input-border:  #f8bbd0;
+      --input-focus:   #f06292;
+      --btn-text:      #fff;
+      --result-yes-bg: #fce4ec;
+      --result-yes-fg: #ad1457;
+      --result-no-bg:  #fafafa;
+      --result-no-fg:  #555;
+      --transition:    0.55s cubic-bezier(.4,0,.2,1);
+
+      /* deco blobs */
+      --blob1: rgba(255, 182, 193, 0.45);
+      --blob2: rgba(248, 187, 208, 0.35);
+    }
+
+    /* ── Pink mode (kích hoạt khi nhập 1) ─────────────────────────────── */
+    .pink-mode {
+      --bg-from:      #ffd6e7;
+      --bg-mid:       #ffb3d1;
+      --bg-to:        #ffe4ef;
+      --card-bg:      rgba(255, 240, 248, 0.85);
+      --card-border:  rgba(240, 98, 146, 0.4);
+      --card-shadow:  0 24px 72px rgba(233, 30, 140, 0.18);
+      --text-primary: #7b1240;
+      --text-secondary:#c2185b;
+      --accent:       #e91e8c;
+      --accent-hover: #c2185b;
+      --input-border: #f48fb1;
+      --input-focus:  #e91e8c;
+      --result-yes-bg:#fce4ec;
+      --result-yes-fg:#880e4f;
+      --blob1: rgba(240, 98, 146, 0.5);
+      --blob2: rgba(233, 30, 140, 0.3);
+    }
+
+    /* ── Reset & Base ──────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      min-height: 100dvh;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      /* Background gradient chuyển màu mượt */
+      background: linear-gradient(135deg, var(--bg-from) 0%, var(--bg-mid) 50%, var(--bg-to) 100%);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      transition: background var(--transition);
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* ── Decorative background blobs ───────────────────────────────────── */
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      transition: background var(--transition);
+      z-index: 0;
+    }
+    body::before {
+      width: 420px; height: 420px;
+      background: var(--blob1);
+      top: -120px; right: -100px;
+    }
+    body::after {
+      width: 300px; height: 300px;
+      background: var(--blob2);
+      bottom: -80px; left: -80px;
+    }
+
+    /* ── Card ──────────────────────────────────────────────────────────── */
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--card-shadow);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 28px;
+      padding: 48px 40px 44px;
+      max-width: 480px;
+      width: 100%;
+      animation: cardIn 0.7s cubic-bezier(.22,1,.36,1) both;
+      transition:
+        background var(--transition),
+        border-color var(--transition),
+        box-shadow var(--transition);
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(32px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0)   scale(1); }
+    }
+
+    /* Deco sparkle top-right */
+    .card::before {
+      content: "✦";
+      position: absolute;
+      top: 20px; right: 24px;
+      font-size: 18px;
+      color: var(--accent);
+      opacity: 0.4;
+      animation: spin 6s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ── Flower icon trên cùng ─────────────────────────────────────────── */
+    .flower {
+      font-size: 48px;
+      display: block;
+      text-align: center;
+      margin-bottom: 16px;
+      animation: floatFlower 3.5s ease-in-out infinite;
+    }
+    @keyframes floatFlower {
+      0%, 100% { transform: translateY(0) rotate(-4deg); }
+      50%       { transform: translateY(-8px) rotate(4deg); }
+    }
+
+    /* ── Tiêu đề ───────────────────────────────────────────────────────── */
+    .title {
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      font-size: clamp(1.55rem, 5vw, 2rem);
+      line-height: 1.25;
+      text-align: center;
+      color: var(--text-primary);
+      margin-bottom: 12px;
+      transition: color var(--transition);
+    }
+
+    /* ── Mô tả ─────────────────────────────────────────────────────────── */
+    .description {
+      font-size: 0.9rem;
+      line-height: 1.65;
+      text-align: center;
+      color: var(--text-secondary);
+      margin-bottom: 32px;
+      transition: color var(--transition);
+    }
+
+    /* ── Input ─────────────────────────────────────────────────────────── */
+    .input-wrap {
+      position: relative;
+      margin-bottom: 16px;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      padding: 14px 18px;
+      border: 1.5px solid var(--input-border);
+      border-radius: 14px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      color: var(--text-primary);
+      background: rgba(255,255,255,0.7);
+      outline: none;
+      transition:
+        border-color 0.25s,
+        box-shadow 0.25s,
+        background var(--transition);
+      appearance: textfield;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    input:focus {
+      border-color: var(--input-focus);
+      box-shadow: 0 0 0 4px rgba(240, 98, 146, 0.15);
+      background: #fff;
+    }
+
+    /* ── Nút bấm ───────────────────────────────────────────────────────── */
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 14px;
+      background: var(--accent);
+      color: var(--btn-text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      transition:
+        background 0.25s,
+        transform 0.18s,
+        box-shadow 0.25s;
+      box-shadow: 0 4px 20px rgba(240,98,146,0.3);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(240,98,146,0.4);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    /* Spinner khi loading */
+    .btn.loading::after {
+      content: " ⏳";
+    }
+
+    /* ── Thông báo lỗi ─────────────────────────────────────────────────── */
+    .error-msg {
+      display: none;
+      color: #e53935;
+      background: #fff3f3;
+      border: 1px solid #ffcdd2;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.875rem;
+      margin-bottom: 14px;
+      text-align: center;
+      animation: fadeIn 0.3s ease both;
+    }
+
+    /* ── Result box ────────────────────────────────────────────────────── */
+    .result-box {
+      display: none;
+      border-radius: 14px;
+      padding: 16px 18px;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      text-align: center;
+      margin-bottom: 20px;
+      animation: fadeIn 0.45s ease both;
+    }
+    .result-yes {
+      background: var(--result-yes-bg);
+      color: var(--result-yes-fg);
+      border: 1px solid rgba(240,98,146,0.3);
+    }
+    .result-no {
+      background: var(--result-no-bg);
+      color: var(--result-no-fg);
+      border: 1px solid #eee;
+    }
+
+    /* ── Phần nhập biệt danh ───────────────────────────────────────────── */
+    #nicknameSection {
+      display: none;
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px dashed var(--input-border);
+    }
+
+    .nickname-label {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 1.05rem;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-bottom: 14px;
+      display: block;
+    }
+
+    .nickname-feedback {
+      display: none;
+      font-size: 0.875rem;
+      color: var(--accent);
+      text-align: center;
+      margin-top: 10px;
+      animation: fadeIn 0.3s ease both;
+    }
+    .nickname-feedback.success {
+      color: #c2185b;
+      font-weight: 500;
+    }
+
+    /* ── Divider ───────────────────────────────────────────────────────── */
+    .divider {
+      height: 1px;
+      background: linear-gradient(to right, transparent, var(--input-border), transparent);
+      margin: 28px 0;
+    }
+
+    /* ── Footer nhỏ ────────────────────────────────────────────────────── */
+    .footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-top: 28px;
+      opacity: 0.7;
+    }
+
+    /* ── Animations ────────────────────────────────────────────────────── */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.5s cubic-bezier(.22,1,.36,1) both;
+    }
+
+    /* Lắc input khi nhập sai */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%       { transform: translateX(-6px); }
+      40%       { transform: translateX(6px); }
+      60%       { transform: translateX(-4px); }
+      80%       { transform: translateX(4px); }
+    }
+    .shake { animation: shake 0.4s ease both; }
+
+    /* ── Responsive ────────────────────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .card {
+        padding: 36px 24px 32px;
+        border-radius: 22px;
+      }
+      .title { font-size: 1.45rem; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ── Card chính ──────────────────────────────────────────────────────── -->
+  <div class="card" id="card">
+
+    <!-- Icon hoa -->
+    <span class="flower">🌸</span>
+
+    <!-- Tiêu đề -->
+    <h1 class="title">Bạn có rung động với mình không? 🌸</h1>
+
+    <!-- Mô tả -->
+    <p class="description">
+      Nếu có thì nhập <strong>1</strong> nha.
+      Nếu không thì nhập <strong>0</strong> thôi.<br />
+      Đừng troll trái tim tao nha =)))
+    </p>
+
+    <div class="divider"></div>
+
+    <!-- Thông báo lỗi -->
+    <p class="error-msg" id="errorMsg"></p>
+
+    <!-- Result box (ẩn mặc định) -->
+    <div class="result-box" id="resultBox"></div>
+
+    <!-- Ô input câu trả lời -->
+    <div class="input-wrap">
+      <input
+        type="number"
+        id="answerInput"
+        placeholder="Nhập 0 hoặc 1..."
+        min="0" max="1"
+        autocomplete="off"
+      />
+    </div>
+
+    <!-- Nút gửi -->
+    <button class="btn" id="submitBtn">Gửi câu trả lời 💌</button>
+
+    <!-- Phần biệt danh — chỉ hiện khi nhập 1 -->
+    <div id="nicknameSection">
+      <span class="nickname-label">Mún đặt biệt danh là gì nào? 🥰</span>
+      <div class="input-wrap">
+        <input
+          type="text"
+          id="nicknameInput"
+          placeholder="Ví dụ: Ah iu,..."
+          maxlength="1000000000"
+          autocomplete="off"
+        />
+      </div>
+      <button class="btn" id="saveNicknameBtn">Gửi biệt danh 🌷</button>
+      <p class="nickname-feedback" id="nicknameFeedback"></p>
+    </div>
+
+    <!-- Footer -->
+    <p class="footer">made with 🩷 · powered by dthdat</p>
+
+  </div>
+
+</body>
+</html>
